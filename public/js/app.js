@@ -26,6 +26,24 @@ async function loadDashboard() {
   renderTrend(data.daily || []); renderCategoryChart(data.categories || []); renderRecent(data.recent || []);
   await loadTransactions();
 }
+async function loadBudgets(month) {
+  const rows = await api(`/api/budgets?month=${encodeURIComponent(month)}`);
+  renderBudgets(rows);
+}
+function renderBudgets(rows) {
+  $('budgetCategory').innerHTML = '<option value="">Overall monthly budget</option>' + state.categories.filter(c=>c.type==='expense').map(c=>`<option value="${c._id}">${safe(c.name)}</option>`).join('');
+  $('budgetList').innerHTML = rows.length ? rows.map(b=>{
+    const label=b.categoryId?.name || 'Overall monthly budget', pct=b.amount ? b.spent/b.amount*100 : 0, over=b.spent>b.amount;
+    return `<div class="budget-item"><div class="budget-item-head"><b>${safe(label)}</b><span>${money(b.spent)} / ${money(b.amount)}</span></div><div class="budget-progress"><span class="${over?'over':''}" style="width:${Math.min(100,pct)}%;background:${safe(b.categoryId?.color||'#8057f5')}"></span></div><div class="budget-item-foot"><span class="${over?'negative':'muted'}">${over?`Over by ${money(b.spent-b.amount)}`:`${money(b.amount-b.spent)} remaining`}</span><span>${Math.round(pct)}%</span><button data-budget-delete="${b._id}" title="Delete budget"><i data-lucide="trash-2"></i></button></div></div>`;
+  }).join('') : '<p class="muted">No budgets for this month yet. Set an overall or category budget above.</p>';
+  if(window.lucide) lucide.createIcons();
+}
+$('budgetForm').addEventListener('submit', async e=>{
+ e.preventDefault(); const amount=$('budgetAmount').value, categoryId=$('budgetCategory').value, month=$('monthPicker').value||monthNow;
+ try{await api('/api/budgets',{method:'POST',body:JSON.stringify({amount,categoryId:categoryId||null,month})});$('budgetAmount').value='';await loadBudgets(month);toast('Budget saved.');}
+ catch(err){toast(err.message);}
+});
+$('budgetList').addEventListener('click',async e=>{const btn=e.target.closest('[data-budget-delete]');if(!btn)return;if(!confirm('Delete this budget?'))return;try{await api(`/api/budgets/${btn.dataset.budgetDelete}`,{method:'DELETE'});await loadBudgets($('monthPicker').value||monthNow);toast('Budget deleted.');}catch(err){toast(err.message);}});
 function renderTrend(rows) {
   const ctx = $('trendChart').getContext('2d'); if (state.trend) state.trend.destroy();
   const labels = rows.map(x => Number(x._id.slice(-2))); const values = rows.map(x => x.total);

@@ -103,4 +103,3 @@ expense_tracker/
 ├── package.json
 └── server.js
 ```
-# expense_tracker
