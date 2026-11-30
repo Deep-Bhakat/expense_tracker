@@ -6,7 +6,7 @@ const Category = require('../models/Category');
 exports.list = async (req, res, next) => {
   try {
     const month = String(req.query.month || '');
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({message:'Select a valid month.'});
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({message:'Select a valid month.'});
     const budgets = await Budget.find({month}).populate('categoryId','name color icon').lean();
     const totals = await Transaction.aggregate([
       {$match:{type:'expense',transactionDate:{$gte:`${month}-01`,$lte:`${month}-31`}}},
@@ -21,7 +21,7 @@ exports.save = async (req,res,next) => {
   try {
     const amount=Number(req.body.amount), month=String(req.body.month||''), categoryId=req.body.categoryId||null;
     if(!Number.isFinite(amount)||amount<=0) return res.status(400).json({message:'Enter a budget amount greater than zero.'});
-    if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({message:'Select a valid month.'});
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({message:'Select a valid month.'});
     if(categoryId && !mongoose.isValidObjectId(categoryId)) return res.status(400).json({message:'Invalid category.'});
     if(categoryId && !(await Category.findOne({_id:categoryId,type:'expense',isActive:true}))) return res.status(400).json({message:'Choose a valid expense category.'});
     const filter={month,categoryId:categoryId||null};

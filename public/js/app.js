@@ -14,7 +14,18 @@ async function api(url, options = {}) {
 function toast(message) { const el = $('toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2800); }
 function safe(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
 function paymentName(value) { return ({ upi:'UPI', cash:'Cash', debit_card:'Debit card', credit_card:'Credit card', bank_transfer:'Bank transfer', other:'Other' })[value] || value || '—'; }
-async function loadCategories() { state.categories = await api('/api/categories'); }
+async function loadCategories() {
+  state.categories = await api('/api/categories');
+  renderBudgetCategoryOptions();
+}
+function renderBudgetCategoryOptions() {
+  const select = $('budgetCategory');
+  if (!select) return;
+  const selected = select.value;
+  const expenseCategories = state.categories.filter(c => c.type === 'expense');
+  select.innerHTML = '<option value="">Overall monthly budget</option>' + expenseCategories.map(c => `<option value="${c._id}">${safe(c.name)}</option>`).join('');
+  if (expenseCategories.some(c => String(c._id) === selected)) select.value = selected;
+}
 function renderCategories(type, selected) {
   const list = state.categories.filter(c => c.type === type);
   $('categoryId').innerHTML = list.map(c => `<option value="${c._id}" ${String(c._id) === String(selected || '') ? 'selected' : ''}>${safe(c.name)}</option>`).join('');
@@ -25,13 +36,14 @@ async function loadDashboard() {
   $('totalExpenses').textContent = money(data.expense); $('totalIncome').textContent = money(data.income); $('netBalance').textContent = money(data.balance);
   renderTrend(data.daily || []); renderCategoryChart(data.categories || []); renderRecent(data.recent || []);
   await loadTransactions();
+  await loadBudgets(month);
 }
 async function loadBudgets(month) {
   const rows = await api(`/api/budgets?month=${encodeURIComponent(month)}`);
   renderBudgets(rows);
 }
 function renderBudgets(rows) {
-  $('budgetCategory').innerHTML = '<option value="">Overall monthly budget</option>' + state.categories.filter(c=>c.type==='expense').map(c=>`<option value="${c._id}">${safe(c.name)}</option>`).join('');
+  renderBudgetCategoryOptions();
   $('budgetList').innerHTML = rows.length ? rows.map(b=>{
     const label=b.categoryId?.name || 'Overall monthly budget', pct=b.amount ? b.spent/b.amount*100 : 0, over=b.spent>b.amount;
     return `<div class="budget-item"><div class="budget-item-head"><b>${safe(label)}</b><span>${money(b.spent)} / ${money(b.amount)}</span></div><div class="budget-progress"><span class="${over?'over':''}" style="width:${Math.min(100,pct)}%;background:${safe(b.categoryId?.color||'#8057f5')}"></span></div><div class="budget-item-foot"><span class="${over?'negative':'muted'}">${over?`Over by ${money(b.spent-b.amount)}`:`${money(b.amount-b.spent)} remaining`}</span><span>${Math.round(pct)}%</span><button data-budget-delete="${b._id}" title="Delete budget"><i data-lucide="trash-2"></i></button></div></div>`;
